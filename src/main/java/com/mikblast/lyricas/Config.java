@@ -1,4 +1,4 @@
-package com.mikblast.spoticraft;
+package com.mikblast.lyricas;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 
 // An example config class. This is not required, but it's a good idea to have one to keep your config organized.
 // Demonstrates how to use Neo's config APIs
-@EventBusSubscriber(modid = Spoticraft.MODID)
+@EventBusSubscriber(modid = LyricaS.MODID)
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
@@ -35,7 +35,12 @@ public class Config {
     public static Set<Item> items;
 
     private static boolean validateItemName(final Object obj) {
-        return obj instanceof String itemName && BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(itemName));
+        if (!(obj instanceof String itemName)) {
+            return false;
+        }
+
+        ResourceLocation itemId = ResourceLocation.tryParse(itemName);
+        return itemId != null && BuiltInRegistries.ITEM.containsKey(itemId);
     }
 
     @SubscribeEvent

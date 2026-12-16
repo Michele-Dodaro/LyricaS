@@ -1,7 +1,7 @@
-package com.mikblast.spoticraft.client;
+package com.mikblast.lyricas.client;
 
-import com.mikblast.spoticraft.Spoticraft;
-import com.mikblast.spoticraft.lyrics.LyricsManager;
+import com.mikblast.lyricas.LyricaS;
+import com.mikblast.lyricas.lyrics.LyricsManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -11,10 +11,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-@EventBusSubscriber(modid = Spoticraft.MODID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = LyricaS.MODID, value = Dist.CLIENT)
 public class ClientHudHandler {
 
-    public static final ResourceLocation LYRICS_LAYER = ResourceLocation.fromNamespaceAndPath(Spoticraft.MODID, "lyrics_overlay");
+    public static final ResourceLocation LYRICS_LAYER = ResourceLocation.fromNamespaceAndPath(LyricaS.MODID, "lyrics_overlay");
 
     @SubscribeEvent
     public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {

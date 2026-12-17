@@ -38,6 +38,10 @@ public class Config {
             .comment("Selected font ID (e.g. minecraft:default or a custom font file name)")
             .define("selectedFont", "minecraft:default");
 
+    private static final ModConfigSpec.ConfigValue<String> SPOTIFY_CLIENT_ID = BUILDER
+            .comment("Client ID of your own Spotify developer app")
+            .define("spotifyClientId", "");
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     public static int textColor = 0xFFFFFF;
@@ -47,6 +51,7 @@ public class Config {
     public static int scrollSpeed = 40;
     public static int maxTextWidth = 260;
     public static String selectedFont = "minecraft:default";
+    public static String spotifyClientId = "";
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {
@@ -58,6 +63,7 @@ public class Config {
         scrollSpeed = SCROLL_SPEED.get();
         maxTextWidth = MAX_TEXT_WIDTH.get();
         selectedFont = SELECTED_FONT.get();
+        spotifyClientId = SPOTIFY_CLIENT_ID.get();
     }
     
     public static void save() {
@@ -68,6 +74,7 @@ public class Config {
         SCROLL_SPEED.set(scrollSpeed);
         MAX_TEXT_WIDTH.set(maxTextWidth);
         SELECTED_FONT.set(selectedFont);
+        SPOTIFY_CLIENT_ID.set(spotifyClientId);
         SPEC.save();
     }
 

@@ -76,14 +76,16 @@ public class LyricasConfigScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         int centerX = this.width / 2;
         int startY = 35;
 
         
         guiGraphics.drawCenteredString(this.font, this.title, centerX, 15, 0xFFFFFF);
-        guiGraphics.drawCenteredString(this.font, "Account: " + ModConfigData.connectedAccount, centerX, startY, 0x55FF55);
+        String account = ModConfigData.NO_CONNECTED_ACCOUNT.equals(ModConfigData.connectedAccount)
+                ? "No account connected" : ModConfigData.connectedAccount;
+        guiGraphics.drawCenteredString(this.font, "Account: " + account, centerX, startY, 0x55FF55);
 
         guiGraphics.drawCenteredString(this.font, "Colore HEX:", centerX, startY + 15, 0xAAAAAA);
         guiGraphics.drawCenteredString(this.font, Config.textScale + "x", centerX, startY + 69, 0xFFFFFF);
@@ -101,7 +103,6 @@ public class LyricasConfigScreen extends Screen {
         guiGraphics.drawCenteredString(this.font, preview, 0, 0, Config.textColor);
         guiGraphics.pose().popPose();
 
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override

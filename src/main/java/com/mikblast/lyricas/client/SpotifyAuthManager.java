@@ -43,9 +43,12 @@ public final class SpotifyAuthManager {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Object LOCK = new Object();
+    private static final Object REFRESH_LOCK = new Object();
     private static volatile Attempt currentAttempt;
     private static volatile String accessToken;
     private static volatile String refreshToken;
+    private static volatile String activeClientId;
+    private static volatile long sessionGeneration;
     private static volatile String status = "";
     private static volatile boolean error;
 
@@ -83,11 +86,17 @@ public final class SpotifyAuthManager {
             }
             accessToken = null;
             refreshToken = null;
+            activeClientId = null;
+            sessionGeneration++;
             status = "";
             error = false;
         }
         ModConfigData.connectedAccount = ModConfigData.NO_CONNECTED_ACCOUNT;
         SpotifyAvatarLoader.clear();
+        SpotifyPlayerClient.clear();
+        SpotifyAlbumArtLoader.clear();
+        SpotifyPlaylistLoader.clear();
+        InventoryPlayerPanel.cancelDrag();
     }
 
     public static boolean isAuthenticating() {
@@ -110,6 +119,49 @@ public final class SpotifyAuthManager {
         return refreshToken;
     }
 
+    public static long getSessionGeneration() {
+        return sessionGeneration;
+    }
+
+    /** Exchanges the refresh token for a new access token. Blocking: call from a background thread only. */
+    public static String refreshAccessToken() {
+        synchronized (REFRESH_LOCK) {
+            String currentRefresh = refreshToken;
+            String clientId = activeClientId;
+            long session = sessionGeneration;
+            if (currentRefresh == null || clientId == null) {
+                return null;
+            }
+            try {
+                String body = form(Map.of("grant_type", "refresh_token", "refresh_token", currentRefresh,
+                        "client_id", clientId));
+                HttpRequest request = HttpRequest.newBuilder(URI.create("https://accounts.spotify.com/api/token"))
+                        .timeout(Duration.ofSeconds(20))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+                JsonObject tokens = sendJson(request);
+                String newAccessToken = requiredString(tokens, "access_token");
+                String newRefreshToken = optionalString(tokens, "refresh_token");
+                synchronized (LOCK) {
+                    if (session != sessionGeneration || !currentRefresh.equals(refreshToken)
+                            || !clientId.equals(activeClientId)) {
+                        return null;
+                    }
+                    accessToken = newAccessToken;
+                    if (!newRefreshToken.isBlank()) {
+                        refreshToken = newRefreshToken;
+                    }
+                }
+                return newAccessToken;
+            } catch (IOException | JsonParseException | IllegalStateException exception) {
+                LOGGER.debug("Spotify token refresh failed", exception);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }
+    }
+
     private static void authenticate(Attempt attempt, String clientId) {
         try {
             String verifier = randomString(64);
@@ -129,7 +181,7 @@ public final class SpotifyAuthManager {
             }
             String authorizationUrl = "https://accounts.spotify.com/authorize?"
                     + form(Map.of("client_id", clientId, "response_type", "code", "redirect_uri", REDIRECT_URI,
-                    "scope", "user-read-currently-playing user-read-playback-state user-read-private",
+                    "scope", "user-read-currently-playing user-read-playback-state user-modify-playback-state user-read-private playlist-read-private",
                     "code_challenge_method", "S256", "code_challenge", challenge, "state", state));
             Util.getPlatform().openUri(authorizationUrl);
             String code;
@@ -173,8 +225,13 @@ public final class SpotifyAuthManager {
                     if (currentAttempt != attempt) {
                         return;
                     }
+                    sessionGeneration++;
+                    SpotifyPlayerClient.clear();
+                    SpotifyPlaylistLoader.clear();
+                    SpotifyAlbumArtLoader.clear();
                     accessToken = newAccessToken;
                     refreshToken = newRefreshToken;
+                    activeClientId = clientId;
                     SpotifyAvatarLoader.clear();
                     ModConfigData.connectedAccount = accountName;
                     ModConfigData.profileImageUrl = imageUrl;
@@ -276,24 +333,23 @@ public final class SpotifyAuthManager {
                     <meta name="viewport" content="width=device-width, initial-scale=1">
                     <title>LyricaS - Authorization received</title>
                     <style>
-                        body {
+                        html, body {
                             margin: 0;
-                            min-height: 100vh;
+                            padding: 0;
+                            overflow: hidden;
+                            height: 100vh;
+                            width: 100vw;
+                        }
+                        body {
                             display: flex;
                             align-items: center;
                             justify-content: center;
-                            padding: 24px;
-                            background: linear-gradient(to bottom, #1f1f1f, #121212);
+                            background: #121212;
                             color: #FFFFFF;
                             font-family: 'Circular', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
                         }
                         main {
-                            width: 100%%;
-                            max-width: 440px;
-                            padding: 48px 32px;
-                            border-radius: 20px;
-                            background: #181818;
-                            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+                            width: min(440px, 100%%);
                             text-align: center;
                         }
                         img { display: block; width: min(160px, 100%%); height: auto; margin: 0 auto 32px; }

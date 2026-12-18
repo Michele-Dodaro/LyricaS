@@ -5,6 +5,9 @@ import com.mikblast.lyricas.lyrics.LyricasConfigScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -19,18 +22,27 @@ public class InventoryHudHandler {
     private static final ResourceLocation LOGO_TEXTURE = ResourceLocation.fromNamespaceAndPath(LyricaS.MODID, "logo.png");
     private static Button lyricasButton;
 
+    private static boolean isPlayerInventory(Screen screen) {
+        return screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen;
+    }
+
+    private static int buttonX(AbstractContainerScreen<?> screen) {
+        return screen.getGuiLeft() + (screen instanceof CreativeModeInventoryScreen ? 175 : 128);
+    }
+
+    private static int buttonY(AbstractContainerScreen<?> screen) {
+        return screen.getGuiTop() + (screen instanceof CreativeModeInventoryScreen ? 1 : 61);
+    }
+
     @SubscribeEvent
     public static void onScreenInit(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof InventoryScreen screen)) {
+        if (!isPlayerInventory(event.getScreen())) {
             return;
         }
-
-        int buttonX = screen.getGuiLeft() + 128;
-        int buttonY = screen.getGuiTop() + 61;
-
+        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
         
         lyricasButton = new Button(
-                buttonX, buttonY, 20, 18, Component.empty(),
+                buttonX(screen), buttonY(screen), 20, screen instanceof CreativeModeInventoryScreen ? 16 : 18, Component.empty(),
                 btn -> Minecraft.getInstance().setScreen(new LyricasConfigScreen(screen)),
                 supplier -> supplier.get()
         ) {
@@ -49,10 +61,46 @@ public class InventoryHudHandler {
 
     @SubscribeEvent
     public static void onScreenRender(ScreenEvent.Render.Post event) {
-        if (!(event.getScreen() instanceof InventoryScreen screen) || lyricasButton == null) {
+        if (!isPlayerInventory(event.getScreen()) || lyricasButton == null) {
             return;
         }
+        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
 
-        lyricasButton.setPosition(screen.getGuiLeft() + 128, screen.getGuiTop() + 61);
+        lyricasButton.setPosition(buttonX(screen), buttonY(screen));
+        InventoryPlayerPanel.render(screen, event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+    }
+
+    @SubscribeEvent
+    public static void onMouseClicked(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (isPlayerInventory(event.getScreen())
+                && event.getScreen() instanceof AbstractContainerScreen<?> screen
+                && InventoryPlayerPanel.mouseClicked(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMouseDragged(ScreenEvent.MouseDragged.Pre event) {
+        if (isPlayerInventory(event.getScreen())
+                && event.getScreen() instanceof AbstractContainerScreen<?> screen
+                && InventoryPlayerPanel.mouseDragged(screen, event.getMouseX(), event.getMouseButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (isPlayerInventory(event.getScreen())
+                && event.getScreen() instanceof AbstractContainerScreen<?> screen
+                && InventoryPlayerPanel.mouseReleased(screen, event.getMouseX(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenClosing(ScreenEvent.Closing event) {
+        if (isPlayerInventory(event.getScreen())) {
+            InventoryPlayerPanel.cancelDrag();
+        }
     }
 }

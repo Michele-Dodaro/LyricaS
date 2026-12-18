@@ -1,9 +1,12 @@
 package com.mikblast.lyricas;
 
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.util.List;
 
 @EventBusSubscriber(modid = LyricaS.MODID)
 public class Config {
@@ -35,7 +38,7 @@ public class Config {
             .defineInRange("maxTextWidth", 260, 50, 1000);
 
     private static final ModConfigSpec.ConfigValue<String> SELECTED_FONT = BUILDER
-            .comment("Selected font ID (e.g. minecraft:default or a custom font file name)")
+            .comment("Selected font resource ID (e.g. minecraft:default or lyricas:jetbrains_mono)")
             .define("selectedFont", "minecraft:default");
 
     private static final ModConfigSpec.ConfigValue<String> SPOTIFY_CLIENT_ID = BUILDER
@@ -52,6 +55,31 @@ public class Config {
     public static int maxTextWidth = 260;
     public static String selectedFont = "minecraft:default";
     public static String spotifyClientId = "";
+
+    public record FontOption(String name, String id) {
+    }
+
+    public static final List<FontOption> AVAILABLE_FONTS = List.of(
+            new FontOption("Default", "minecraft:default"),
+            new FontOption("Uniform", "minecraft:uniform"),
+            new FontOption("Alt", "minecraft:alt"),
+            new FontOption("JetBrains Mono", "lyricas:jetbrains_mono"),
+            new FontOption("Fira Code", "lyricas:fira_code"),
+            new FontOption("Iosevka", "lyricas:iosevka"),
+            new FontOption("IBM Plex Mono", "lyricas:ibm_plex_mono"),
+            new FontOption("Source Code Pro", "lyricas:source_code_pro"),
+            new FontOption("Hack", "lyricas:hack"),
+            new FontOption("Victor Mono", "lyricas:victor_mono"),
+            new FontOption("Martian Mono", "lyricas:martian_mono"),
+            new FontOption("Lilex", "lyricas:lilex"),
+            new FontOption("Inconsolata", "lyricas:inconsolata"),
+            new FontOption("Anonymous Pro", "lyricas:anonymous_pro")
+    );
+
+    public static ResourceLocation selectedFontId() {
+        ResourceLocation id = ResourceLocation.tryParse(selectedFont);
+        return id != null ? id : ResourceLocation.withDefaultNamespace("default");
+    }
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {

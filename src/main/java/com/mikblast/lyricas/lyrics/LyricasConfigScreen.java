@@ -2,27 +2,30 @@ package com.mikblast.lyricas.lyrics;
 
 import com.mikblast.lyricas.Config;
 import com.mikblast.lyricas.ModConfigData;
+import com.mikblast.lyricas.client.ClientHudHandler;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.Locale;
 
 public class LyricasConfigScreen extends Screen {
     private final Screen parent;
     private EditBox hexInput;
-
-    
-    private static final List<String> AVAILABLE_FONTS = List.of(
-            "minecraft:default",
-            "minecraft:uniform",
-            "minecraft:alt"
-    );
+    private EditBox fontSearch;
+    private Button fontButton;
+    private boolean fontDropdownOpen;
+    private int fontScroll;
+    private int dropdownY;
+    private int visibleFontRows;
+    private static final int FONT_WIDTH = 160;
+    private static final int FONT_ROW_HEIGHT = 20;
+    private static final int MAX_FONT_ROWS = 6;
 
     public LyricasConfigScreen(Screen parent) {
         super(Component.literal("Impostazioni Lyricas"));
@@ -57,11 +60,12 @@ public class LyricasConfigScreen extends Screen {
         }).bounds(centerX + 30, startY + 63, 30, 20).build());
 
         
-        this.addRenderableWidget(CycleButton.<String>builder(fontId -> Component.literal(fontId.replace("minecraft:", "")))
-                .withValues(AVAILABLE_FONTS)
-                .withInitialValue(Config.selectedFont)
-                .create(centerX - 80, startY + 91, 160, 20, Component.literal("Font"),
-                        (button, value) -> Config.selectedFont = value));
+        this.fontDropdownOpen = false;
+        this.fontButton = this.addRenderableWidget(Button.builder(Component.literal(selectedFontName()), button -> openFontDropdown())
+                .bounds(centerX - 80, startY + 91, FONT_WIDTH, 20).build());
+        this.fontSearch = new EditBox(this.font, centerX - 80, 0, FONT_WIDTH, 20, Component.literal("Search fonts"));
+        this.fontSearch.setMaxLength(100);
+        this.fontSearch.setResponder(value -> fontScroll = 0);
 
         this.addRenderableWidget(Button.builder(
                 Component.literal("Scorrimento: " + (Config.enableScrolling ? "ON" : "OFF")), btn -> {
@@ -96,13 +100,122 @@ public class LyricasConfigScreen extends Screen {
         guiGraphics.pose().translate(centerX, startY + 141, 0);
         guiGraphics.pose().scale(Config.textScale, Config.textScale, 1.0f);
 
-        ResourceLocation fontLoc = ResourceLocation.parse(Config.selectedFont);
         Component preview = Component.literal("Anteprima testo")
-                .withStyle(Style.EMPTY.withFont(fontLoc).withColor(Config.textColor));
+                .withStyle(Style.EMPTY.withFont(ClientHudHandler.selectedFontId()).withColor(Config.textColor));
 
         guiGraphics.drawCenteredString(this.font, preview, 0, 0, Config.textColor);
         guiGraphics.pose().popPose();
 
+        if (fontDropdownOpen) {
+            renderFontDropdown(guiGraphics, mouseX, mouseY, partialTick);
+        }
+    }
+
+    private String selectedFontName() {
+        return Config.AVAILABLE_FONTS.stream()
+                .filter(option -> option.id().equals(Config.selectedFont))
+                .map(Config.FontOption::name).findFirst().orElse(Config.selectedFont);
+    }
+
+    private List<Config.FontOption> filteredFonts() {
+        String query = fontSearch.getValue().toLowerCase(Locale.ROOT);
+        return Config.AVAILABLE_FONTS.stream()
+                .filter(option -> option.name().toLowerCase(Locale.ROOT).contains(query)).toList();
+    }
+
+    private void openFontDropdown() {
+        int below = height - (fontButton.getY() + fontButton.getHeight());
+        int above = fontButton.getY();
+        boolean opensBelow = below >= above;
+        int available = opensBelow ? below : above;
+        visibleFontRows = Math.max(0, Math.min(MAX_FONT_ROWS, (available - 20) / FONT_ROW_HEIGHT));
+        int dropdownHeight = 20 + visibleFontRows * FONT_ROW_HEIGHT;
+        dropdownY = opensBelow ? fontButton.getY() + fontButton.getHeight() : fontButton.getY() - dropdownHeight;
+        fontSearch.setPosition(fontButton.getX(), dropdownY);
+        fontSearch.setValue("");
+        fontScroll = 0;
+        fontDropdownOpen = true;
+        setFocused(null);
+        fontSearch.setFocused(true);
+    }
+
+    private void closeFontDropdown() {
+        fontDropdownOpen = false;
+        fontSearch.setFocused(false);
+    }
+
+    private void renderFontDropdown(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        List<Config.FontOption> fonts = filteredFonts();
+        fontScroll = Math.min(fontScroll, Math.max(0, fonts.size() - visibleFontRows));
+        int x = fontButton.getX();
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        graphics.fill(x, dropdownY, x + FONT_WIDTH, dropdownY + 20 + visibleFontRows * FONT_ROW_HEIGHT, 0xFF202020);
+        fontSearch.render(graphics, mouseX, mouseY, partialTick);
+        for (int row = 0; row < visibleFontRows && fontScroll + row < fonts.size(); row++) {
+            int y = dropdownY + 20 + row * FONT_ROW_HEIGHT;
+            if (mouseX >= x && mouseX < x + FONT_WIDTH && mouseY >= y && mouseY < y + FONT_ROW_HEIGHT) {
+                graphics.fill(x, y, x + FONT_WIDTH, y + FONT_ROW_HEIGHT, 0xFF505050);
+            }
+            graphics.drawString(font, fonts.get(fontScroll + row).name(), x + 5, y + 6, 0xFFFFFFFF, false);
+        }
+        graphics.pose().popPose();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (fontDropdownOpen) {
+            int x = fontButton.getX();
+            int bottom = dropdownY + 20 + visibleFontRows * FONT_ROW_HEIGHT;
+            if (mouseX >= x && mouseX < x + FONT_WIDTH && mouseY >= dropdownY && mouseY < bottom) {
+                if (button == 0 && mouseY >= dropdownY + 20) {
+                    int index = fontScroll + (int) (mouseY - dropdownY - 20) / FONT_ROW_HEIGHT;
+                    List<Config.FontOption> fonts = filteredFonts();
+                    if (index < fonts.size()) {
+                        Config.selectedFont = fonts.get(index).id();
+                        fontButton.setMessage(Component.literal(fonts.get(index).name()));
+                        closeFontDropdown();
+                    }
+                } else if (mouseY < dropdownY + 20) {
+                    fontSearch.mouseClicked(mouseX, mouseY, button);
+                }
+            } else {
+                closeFontDropdown();
+            }
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (fontDropdownOpen) {
+            if (mouseX >= fontButton.getX() && mouseX < fontButton.getX() + FONT_WIDTH
+                    && mouseY >= dropdownY && mouseY < dropdownY + 20 + visibleFontRows * FONT_ROW_HEIGHT) {
+                int maxScroll = Math.max(0, filteredFonts().size() - visibleFontRows);
+                fontScroll = Math.clamp(fontScroll - (int) Math.signum(scrollY), 0, maxScroll);
+            }
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (fontDropdownOpen) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                closeFontDropdown();
+            } else {
+                fontSearch.keyPressed(keyCode, scanCode, modifiers);
+            }
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char character, int modifiers) {
+        return fontDropdownOpen ? fontSearch.charTyped(character, modifiers) : super.charTyped(character, modifiers);
     }
 
     @Override

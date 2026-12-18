@@ -20,6 +20,17 @@ public class ClientHudHandler {
 
     public static final ResourceLocation LYRICS_LAYER = ResourceLocation.fromNamespaceAndPath(LyricaS.MODID, "lyrics_overlay");
 
+    public static ResourceLocation selectedFontId() {
+        ResourceLocation id = Config.selectedFontId();
+        boolean customFont = Config.AVAILABLE_FONTS.stream()
+                .anyMatch(option -> option.id().equals(id.toString()) && id.getNamespace().equals(LyricaS.MODID));
+        if (customFont && Minecraft.getInstance().getResourceManager()
+                .getResource(id.withPath("font/" + id.getPath() + ".ttf")).isEmpty()) {
+            return ResourceLocation.withDefaultNamespace("default");
+        }
+        return id;
+    }
+
     @SubscribeEvent
     public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, LYRICS_LAYER, (guiGraphics, deltaTracker) -> {
@@ -39,10 +50,7 @@ public class ClientHudHandler {
         }
 
         
-        ResourceLocation fontId = ResourceLocation.tryParse(Config.selectedFont);
-        Component textComponent = fontId != null
-                ? Component.literal(line).withStyle(Style.EMPTY.withFont(fontId))
-                : Component.literal(line);
+        Component textComponent = Component.literal(line).withStyle(Style.EMPTY.withFont(selectedFontId()));
 
         int screenWidth = mc.getWindow().getGuiScaledWidth();
         float scale = Config.textScale;

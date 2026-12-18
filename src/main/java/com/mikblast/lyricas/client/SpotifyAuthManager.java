@@ -39,7 +39,7 @@ import java.util.concurrent.TimeoutException;
 
 public final class SpotifyAuthManager {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String REDIRECT_URI = "http://127.0.0.1:8888/callback";
+    static final String REDIRECT_URI = "http://127.0.0.1:8888/callback";
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Object LOCK = new Object();

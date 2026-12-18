@@ -25,17 +25,13 @@ public class Config {
             .comment("Vertical offset in pixels from the top of the screen")
             .defineInRange("hudYOffset", 10, 0, 500);
 
-    private static final ModConfigSpec.BooleanValue ENABLE_SCROLLING = BUILDER
-            .comment("Enable horizontal marquee scrolling for long lyric lines")
-            .define("enableScrolling", false);
+    private static final ModConfigSpec.BooleanValue LYRICS_ENABLED = BUILDER
+            .comment("Show the lyrics on the HUD")
+            .define("lyricsEnabled", true);
 
-    private static final ModConfigSpec.IntValue SCROLL_SPEED = BUILDER
-            .comment("Scrolling speed in pixels per second")
-            .defineInRange("scrollSpeed", 40, 5, 200);
-
-    private static final ModConfigSpec.IntValue MAX_TEXT_WIDTH = BUILDER
-            .comment("Maximum width in pixels before text starts scrolling")
-            .defineInRange("maxTextWidth", 260, 50, 1000);
+    private static final ModConfigSpec.BooleanValue LYRICS_AT_TOP = BUILDER
+            .comment("Show the lyrics at the top of the screen (true) or at the bottom (false)")
+            .define("lyricsAtTop", true);
 
     private static final ModConfigSpec.ConfigValue<String> SELECTED_FONT = BUILDER
             .comment("Selected font resource ID (e.g. minecraft:default or lyricas:jetbrains_mono)")
@@ -50,9 +46,8 @@ public class Config {
     public static int textColor = 0xFFFFFF;
     public static float textScale = 1.0f;
     public static int hudYOffset = 10;
-    public static boolean enableScrolling = false;
-    public static int scrollSpeed = 40;
-    public static int maxTextWidth = 260;
+    public static boolean lyricsEnabled = true;
+    public static boolean lyricsAtTop = true;
     public static String selectedFont = "minecraft:default";
     public static String spotifyClientId = "";
 
@@ -65,15 +60,7 @@ public class Config {
             new FontOption("Alt", "minecraft:alt"),
             new FontOption("JetBrains Mono", "lyricas:jetbrains_mono"),
             new FontOption("Fira Code", "lyricas:fira_code"),
-            new FontOption("Iosevka", "lyricas:iosevka"),
-            new FontOption("IBM Plex Mono", "lyricas:ibm_plex_mono"),
-            new FontOption("Source Code Pro", "lyricas:source_code_pro"),
-            new FontOption("Hack", "lyricas:hack"),
-            new FontOption("Victor Mono", "lyricas:victor_mono"),
-            new FontOption("Martian Mono", "lyricas:martian_mono"),
-            new FontOption("Lilex", "lyricas:lilex"),
-            new FontOption("Inconsolata", "lyricas:inconsolata"),
-            new FontOption("Anonymous Pro", "lyricas:anonymous_pro")
+            new FontOption("Inconsolata", "lyricas:inconsolata")
     );
 
     public static ResourceLocation selectedFontId() {
@@ -87,9 +74,8 @@ public class Config {
         textColor = TEXT_COLOR.get();
         textScale = TEXT_SCALE.get().floatValue();
         hudYOffset = HUD_Y_OFFSET.get();
-        enableScrolling = ENABLE_SCROLLING.get();
-        scrollSpeed = SCROLL_SPEED.get();
-        maxTextWidth = MAX_TEXT_WIDTH.get();
+        lyricsEnabled = LYRICS_ENABLED.get();
+        lyricsAtTop = LYRICS_AT_TOP.get();
         selectedFont = SELECTED_FONT.get();
         spotifyClientId = SPOTIFY_CLIENT_ID.get();
     }
@@ -98,9 +84,8 @@ public class Config {
         TEXT_COLOR.set(textColor);
         TEXT_SCALE.set((double) textScale);
         HUD_Y_OFFSET.set(hudYOffset);
-        ENABLE_SCROLLING.set(enableScrolling);
-        SCROLL_SPEED.set(scrollSpeed);
-        MAX_TEXT_WIDTH.set(maxTextWidth);
+        LYRICS_ENABLED.set(lyricsEnabled);
+        LYRICS_AT_TOP.set(lyricsAtTop);
         SELECTED_FONT.set(selectedFont);
         SPOTIFY_CLIENT_ID.set(spotifyClientId);
         SPEC.save();

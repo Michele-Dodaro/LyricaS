@@ -55,14 +55,18 @@ public class LyricasScreen extends Screen {
         }).bounds(centerX + 25, centerY - 20, 40, 20).build());
 
         
-        String scrollLabel = "Scorrimento: " + (Config.enableScrolling ? "ON" : "OFF");
-        this.addRenderableWidget(Button.builder(Component.literal(scrollLabel), btn -> {
-            Config.enableScrolling = !Config.enableScrolling;
-            btn.setMessage(Component.literal("Scorrimento: " + (Config.enableScrolling ? "ON" : "OFF")));
-        }).bounds(centerX - 65, centerY + 10, 130, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Lyrics: " + (Config.lyricsEnabled ? "ON" : "OFF")), btn -> {
+            Config.lyricsEnabled = !Config.lyricsEnabled;
+            btn.setMessage(Component.literal("Lyrics: " + (Config.lyricsEnabled ? "ON" : "OFF")));
+        }).bounds(centerX - 65, centerY + 10, 63, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Position: " + (Config.lyricsAtTop ? "Top" : "Bottom")), btn -> {
+            Config.lyricsAtTop = !Config.lyricsAtTop;
+            btn.setMessage(Component.literal("Position: " + (Config.lyricsAtTop ? "Top" : "Bottom")));
+        }).bounds(centerX + 2, centerY + 10, 63, 20).build());
 
         
-        this.addRenderableWidget(Button.builder(Component.literal("Chiudi"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.literal("Close"), btn -> {
             this.onClose();
         }).bounds(centerX - 50, centerY + 45, 100, 20).build());
     }

@@ -28,7 +28,7 @@ public class LyricasConfigScreen extends Screen {
     private static final int MAX_FONT_ROWS = 6;
 
     public LyricasConfigScreen(Screen parent) {
-        super(Component.literal("Impostazioni Lyricas"));
+        super(Component.literal("LyricaS Settings"));
         this.parent = parent;
     }
 
@@ -38,7 +38,7 @@ public class LyricasConfigScreen extends Screen {
         int startY = 35;
 
         
-        this.hexInput = new EditBox(this.font, centerX - 60, startY + 27, 120, 20, Component.literal("Colore HEX"));
+        this.hexInput = new EditBox(this.font, centerX - 60, startY + 27, 120, 20, Component.literal("HEX color"));
         this.hexInput.setMaxLength(7);
         this.hexInput.setFilter(value -> value.matches("#?[0-9a-fA-F]{0,6}"));
         this.hexInput.setValue(String.format("#%06X", Config.textColor));
@@ -67,13 +67,17 @@ public class LyricasConfigScreen extends Screen {
         this.fontSearch.setMaxLength(100);
         this.fontSearch.setResponder(value -> fontScroll = 0);
 
-        this.addRenderableWidget(Button.builder(
-                Component.literal("Scorrimento: " + (Config.enableScrolling ? "ON" : "OFF")), btn -> {
-                    Config.enableScrolling = !Config.enableScrolling;
-                    btn.setMessage(Component.literal("Scorrimento: " + (Config.enableScrolling ? "ON" : "OFF")));
-                }).bounds(centerX - 80, startY + 117, 160, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(enabledLabel()), btn -> {
+            Config.lyricsEnabled = !Config.lyricsEnabled;
+            btn.setMessage(Component.literal(enabledLabel()));
+        }).bounds(centerX - 80, startY + 117, 78, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("Fatto"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.literal(positionLabel()), btn -> {
+            Config.lyricsAtTop = !Config.lyricsAtTop;
+            btn.setMessage(Component.literal(positionLabel()));
+        }).bounds(centerX + 2, startY + 117, 78, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Done"), btn -> {
             this.onClose();
         }).bounds(centerX - 50, this.height - 35, 100, 20).build());
     }
@@ -91,16 +95,16 @@ public class LyricasConfigScreen extends Screen {
                 ? "No account connected" : ModConfigData.connectedAccount;
         guiGraphics.drawCenteredString(this.font, "Account: " + account, centerX, startY, 0x55FF55);
 
-        guiGraphics.drawCenteredString(this.font, "Colore HEX:", centerX, startY + 15, 0xAAAAAA);
+        guiGraphics.drawCenteredString(this.font, "HEX color:", centerX, startY + 15, 0xAAAAAA);
         guiGraphics.drawCenteredString(this.font, Config.textScale + "x", centerX, startY + 69, 0xFFFFFF);
-        guiGraphics.drawCenteredString(this.font, "Dimensione testo:", centerX, startY + 51, 0xAAAAAA);
+        guiGraphics.drawCenteredString(this.font, "Text size:", centerX, startY + 51, 0xAAAAAA);
 
         
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(centerX, startY + 141, 0);
         guiGraphics.pose().scale(Config.textScale, Config.textScale, 1.0f);
 
-        Component preview = Component.literal("Anteprima testo")
+        Component preview = Component.literal("Text preview")
                 .withStyle(Style.EMPTY.withFont(ClientHudHandler.selectedFontId()).withColor(Config.textColor));
 
         guiGraphics.drawCenteredString(this.font, preview, 0, 0, Config.textColor);
@@ -109,6 +113,14 @@ public class LyricasConfigScreen extends Screen {
         if (fontDropdownOpen) {
             renderFontDropdown(guiGraphics, mouseX, mouseY, partialTick);
         }
+    }
+
+    private static String enabledLabel() {
+        return "Lyrics: " + (Config.lyricsEnabled ? "ON" : "OFF");
+    }
+
+    private static String positionLabel() {
+        return "Position: " + (Config.lyricsAtTop ? "Top" : "Bottom");
     }
 
     private String selectedFontName() {

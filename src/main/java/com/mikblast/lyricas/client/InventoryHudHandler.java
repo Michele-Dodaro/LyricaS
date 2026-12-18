@@ -56,23 +56,37 @@ public class InventoryHudHandler {
             }
         };
 
+        lyricasButton.visible = SpotifyPlayerClient.isAuthenticated();
         event.addListener(lyricasButton);
     }
 
     @SubscribeEvent
-    public static void onScreenRender(ScreenEvent.Render.Post event) {
+    public static void onScreenRenderPre(ScreenEvent.Render.Pre event) {
         if (!isPlayerInventory(event.getScreen()) || lyricasButton == null) {
             return;
         }
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
 
+        lyricasButton.visible = SpotifyPlayerClient.isAuthenticated();
         lyricasButton.setPosition(buttonX(screen), buttonY(screen));
+        if (!lyricasButton.visible) {
+            InventoryPlayerPanel.cancelDrag();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScreenRender(ScreenEvent.Render.Post event) {
+        if (!isPlayerInventory(event.getScreen()) || !SpotifyPlayerClient.isAuthenticated()) {
+            return;
+        }
+        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) event.getScreen();
         InventoryPlayerPanel.render(screen, event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
     }
 
     @SubscribeEvent
     public static void onMouseClicked(ScreenEvent.MouseButtonPressed.Pre event) {
         if (isPlayerInventory(event.getScreen())
+                && SpotifyPlayerClient.isAuthenticated()
                 && event.getScreen() instanceof AbstractContainerScreen<?> screen
                 && InventoryPlayerPanel.mouseClicked(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
             event.setCanceled(true);
@@ -82,8 +96,9 @@ public class InventoryHudHandler {
     @SubscribeEvent
     public static void onMouseDragged(ScreenEvent.MouseDragged.Pre event) {
         if (isPlayerInventory(event.getScreen())
+                && SpotifyPlayerClient.isAuthenticated()
                 && event.getScreen() instanceof AbstractContainerScreen<?> screen
-                && InventoryPlayerPanel.mouseDragged(screen, event.getMouseX(), event.getMouseButton())) {
+                && InventoryPlayerPanel.mouseDragged(screen, event.getMouseX(), event.getMouseY(), event.getMouseButton())) {
             event.setCanceled(true);
         }
     }
@@ -91,8 +106,9 @@ public class InventoryHudHandler {
     @SubscribeEvent
     public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
         if (isPlayerInventory(event.getScreen())
+                && SpotifyPlayerClient.isAuthenticated()
                 && event.getScreen() instanceof AbstractContainerScreen<?> screen
-                && InventoryPlayerPanel.mouseReleased(screen, event.getMouseX(), event.getButton())) {
+                && InventoryPlayerPanel.mouseReleased(screen, event.getMouseX(), event.getMouseY(), event.getButton())) {
             event.setCanceled(true);
         }
     }

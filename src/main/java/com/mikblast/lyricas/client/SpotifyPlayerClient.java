@@ -35,15 +35,21 @@ public final class SpotifyPlayerClient {
     private static volatile PlayerState state = PlayerState.EMPTY;
     private static volatile long lastPollStartMs;
     private static long stateRevision;
+    private static final long VOLUME_HOLD_MS = 3000L;
+    private static volatile int volumePercent = -1;
+    private static volatile long lastVolumeSetMs;
+    private static volatile long lastVolumeSentMs;
+    private static final long VOLUME_SEND_INTERVAL_MS = 250L;
 
     private SpotifyPlayerClient() {
     }
 
     public record PlayerState(boolean available, boolean playing, long progressMs, long durationMs,
                               long receivedAtMs, boolean controlsDenied, boolean seekDenied,
-                              String trackId, String title, String imageUrl, String artists, String playlistId) {
+                              String trackId, String title, String imageUrl, String artists, String playlistId,
+                              String albumName) {
         public static final PlayerState EMPTY = new PlayerState(false, false, 0, 0, 0, false, false,
-                "", "", "", "", "");
+                "", "", "", "", "", "");
 
         /** Progress extrapolated locally between polls while the track is playing. */
         public long estimatedProgressMs() {
@@ -66,6 +72,27 @@ public final class SpotifyPlayerClient {
 
     public static PlayerState getState() {
         return state;
+    }
+
+    /** Current device volume (0-100), or -1 when unknown or unsupported by the device. */
+    public static int getVolumePercent() {
+        return volumePercent;
+    }
+
+    /** Updates the local volume immediately; intermediate drag values are rate limited, the final one is always sent. */
+    public static void setVolume(int percent, boolean finalValue) {
+        int value = Math.clamp(percent, 0, 100);
+        if (!isAuthenticated() || volumePercent < 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean changed = value != volumePercent;
+        volumePercent = value;
+        lastVolumeSetMs = now;
+        if ((changed || finalValue) && (finalValue || now - lastVolumeSentMs >= VOLUME_SEND_INTERVAL_MS)) {
+            lastVolumeSentMs = now;
+            sendCommand("PUT", "/volume?volume_percent=" + value);
+        }
     }
 
     public static String getPlaylistName(PlayerState current) {
@@ -144,6 +171,8 @@ public final class SpotifyPlayerClient {
             stateRevision++;
             lastPollStartMs = 0L;
         }
+        volumePercent = -1;
+        LyricsTracker.reset();
     }
 
     private static void sendCommand(String method, String path) {
@@ -169,7 +198,7 @@ public final class SpotifyPlayerClient {
                             state = new PlayerState(current.available(), current.playing(), current.progressMs(),
                                     current.durationMs(), current.receivedAtMs(), !seek || current.controlsDenied(),
                                     seek || current.seekDenied(), current.trackId(), current.title(), current.imageUrl(),
-                                    current.artists(), current.playlistId());
+                                    current.artists(), current.playlistId(), current.albumName());
                             stateRevision++;
                         }
                     }
@@ -208,7 +237,7 @@ public final class SpotifyPlayerClient {
             PlayerState result = switch (status) {
                 case 200 -> parse(response.body());
                 case 204 -> PlayerState.EMPTY;
-                case 403 -> new PlayerState(false, false, 0, 0, 0, true, true, "", "", "", "", "");
+                case 403 -> new PlayerState(false, false, 0, 0, 0, true, true, "", "", "", "", "", "");
                 default -> null;
             };
             if (result == null) {
@@ -239,6 +268,7 @@ public final class SpotifyPlayerClient {
         String imageUrl = "";
         String artists = "";
         String playlistId = "";
+        String albumName = "";
         JsonElement item = root.get("item");
         if (item != null && item.isJsonObject()) {
             JsonObject track = item.getAsJsonObject();
@@ -267,8 +297,10 @@ public final class SpotifyPlayerClient {
             JsonElement album = track.get("album");
             if (album != null && album.isJsonObject()) {
                 imageUrl = imageUrl(album.getAsJsonObject());
+                albumName = stringValue(album.getAsJsonObject(), "name");
             }
         }
+        updateVolume(root.get("device"));
         boolean seekDenied = false;
         JsonElement actions = root.get("actions");
         if (actions != null && actions.isJsonObject()) {
@@ -279,7 +311,24 @@ public final class SpotifyPlayerClient {
             }
         }
         return new PlayerState(item != null && item.isJsonObject(), playing, Math.max(0, progress), duration,
-                System.currentTimeMillis(), false, seekDenied, trackId, title, imageUrl, artists, playlistId);
+                System.currentTimeMillis(), false, seekDenied, trackId, title, imageUrl, artists, playlistId, albumName);
+    }
+
+    private static void updateVolume(JsonElement deviceElement) {
+        int volume = -1;
+        if (deviceElement != null && deviceElement.isJsonObject()) {
+            JsonObject device = deviceElement.getAsJsonObject();
+            JsonElement value = device.get("volume_percent");
+            JsonElement supported = device.get("supports_volume");
+            boolean allowed = supported == null || supported.isJsonNull() || supported.getAsBoolean();
+            if (allowed && value != null && value.isJsonPrimitive()) {
+                volume = Math.clamp(value.getAsInt(), 0, 100);
+            }
+        }
+        // Keep the optimistic value briefly so the slider does not jump back before Spotify applies the change.
+        if (volume < 0 || System.currentTimeMillis() - lastVolumeSetMs > VOLUME_HOLD_MS) {
+            volumePercent = volume;
+        }
     }
 
     private static String artistNames(JsonObject track) {
@@ -336,7 +385,7 @@ public final class SpotifyPlayerClient {
     private static PlayerState copyState(PlayerState current, boolean playing, long progress, boolean controlsDenied) {
         return new PlayerState(current.available(), playing, progress, current.durationMs(), System.currentTimeMillis(),
                 controlsDenied, current.seekDenied(), current.trackId(), current.title(), current.imageUrl(),
-                current.artists(), current.playlistId());
+                current.artists(), current.playlistId(), current.albumName());
     }
 
     static HttpResponse<String> execute(String method, String path, long session)

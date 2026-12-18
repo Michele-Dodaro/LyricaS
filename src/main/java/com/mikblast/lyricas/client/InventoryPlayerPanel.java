@@ -17,6 +17,14 @@ public final class InventoryPlayerPanel {
     private static final ResourceLocation PAUSE = icon("pause.png");
     private static final ResourceLocation BACK = icon("back.png");
     private static final ResourceLocation FORWARD = icon("forward.png");
+    private static final ResourceLocation[] VOLUME_ICONS = {icon("volume.0.png"), icon("volume.1.png"), icon("volume.2.png")};
+    private static final int VOLUME_ICON_TEXTURE_SIZE = 48;
+    private static final int VOLUME_ICON_SIZE = 12;
+    private static final int ICON_TEXTURE_SIZE = 64;
+    private static final int VOLUME_TRACK_WIDTH = 4;
+    private static final int VOLUME_TRACK_TOP = 6;
+    private static final int VOLUME_TRACK_HEIGHT = 34;
+    private static final int VOLUME_COLUMN_WIDTH = 16;
 
     private static final int PANEL_WIDTH = 120;
     private static final int PANEL_HEIGHT = 84;
@@ -35,6 +43,7 @@ public final class InventoryPlayerPanel {
     private static String dragTrackId = "";
     private static long dragDurationMs;
     private static long dragPositionMs;
+    private static AbstractContainerScreen<?> volumeDragScreen;
 
     private InventoryPlayerPanel() {
     }
@@ -66,6 +75,18 @@ public final class InventoryPlayerPanel {
 
         int barY() {
             return y + 58;
+        }
+
+        int volumeCenterX() {
+            return x + width - VOLUME_COLUMN_WIDTH / 2 - 3;
+        }
+
+        int volumeTop() {
+            return y + VOLUME_TRACK_TOP;
+        }
+
+        int volumeIconY() {
+            return volumeTop() + VOLUME_TRACK_HEIGHT + 2;
         }
     }
 
@@ -126,7 +147,7 @@ public final class InventoryPlayerPanel {
             graphics.blit(cover, coverX, coverY, 0, 0, COVER_SIZE, COVER_SIZE, COVER_SIZE, COVER_SIZE);
         }
         int titleX = coverX + COVER_SIZE + 4;
-        int titleWidth = layout.x() + layout.width() - 4 - titleX;
+        int titleWidth = layout.x() + layout.width() - 4 - VOLUME_COLUMN_WIDTH - titleX;
         var font = Minecraft.getInstance().font;
         String playlistName = SpotifyPlayerClient.getPlaylistName(state);
         boolean hasPlaylistName = !playlistName.isBlank();
@@ -137,10 +158,12 @@ public final class InventoryPlayerPanel {
         drawText(graphics, state.artists(), titleX, layout.y() + (hasPlaylistName ? 24 : 19), titleWidth, 0xFFAAAAAA);
 
         float alpha = enabled ? 1.0F : 0.4F;
-        drawIcon(graphics, BACK, 1108, layout.backX(), layout.buttonY(), enabled && isOver(mouseX, mouseY, layout.backX(), layout.buttonY()), alpha);
-        drawIcon(graphics, state.playing() ? PAUSE : PLAY, state.playing() ? 860 : 862, layout.playX(), layout.buttonY(),
+        drawIcon(graphics, BACK, layout.backX(), layout.buttonY(), enabled && isOver(mouseX, mouseY, layout.backX(), layout.buttonY()), alpha);
+        drawIcon(graphics, state.playing() ? PAUSE : PLAY, layout.playX(), layout.buttonY(),
                 enabled && isOver(mouseX, mouseY, layout.playX(), layout.buttonY()), alpha);
-        drawIcon(graphics, FORWARD, 1108, layout.forwardX(), layout.buttonY(), enabled && isOver(mouseX, mouseY, layout.forwardX(), layout.buttonY()), alpha);
+        drawIcon(graphics, FORWARD, layout.forwardX(), layout.buttonY(), enabled && isOver(mouseX, mouseY, layout.forwardX(), layout.buttonY()), alpha);
+
+        drawVolume(graphics, layout, enabled);
 
         int barX = layout.barX();
         int barY = layout.barY();
@@ -195,6 +218,11 @@ public final class InventoryPlayerPanel {
         if (state.controlsDenied()) {
             return true;
         }
+        if (SpotifyPlayerClient.getVolumePercent() >= 0 && isOverVolume(layout, mouseX, mouseY)) {
+            volumeDragScreen = screen;
+            updateVolume(layout, mouseY, false);
+            return true;
+        }
         if (SpotifyPlayerClient.canSeek(state) && mouseX >= layout.barX() - 3
                 && mouseX <= layout.barX() + layout.barWidth() + 3
                 && mouseY >= layout.barY() - 3 && mouseY < layout.barY() + BAR_HEIGHT + 3) {
@@ -219,7 +247,16 @@ public final class InventoryPlayerPanel {
         return true;
     }
 
-    public static boolean mouseDragged(AbstractContainerScreen<?> screen, double mouseX, int button) {
+    public static boolean mouseDragged(AbstractContainerScreen<?> screen, double mouseX, double mouseY, int button) {
+        if (button == 0 && volumeDragScreen == screen) {
+            Layout volumeLayout = layout(screen);
+            if (volumeLayout == null) {
+                volumeDragScreen = null;
+            } else {
+                updateVolume(volumeLayout, mouseY, false);
+            }
+            return true;
+        }
         if (button != 0 || dragScreen != screen) {
             return false;
         }
@@ -232,7 +269,15 @@ public final class InventoryPlayerPanel {
         return true;
     }
 
-    public static boolean mouseReleased(AbstractContainerScreen<?> screen, double mouseX, int button) {
+    public static boolean mouseReleased(AbstractContainerScreen<?> screen, double mouseX, double mouseY, int button) {
+        if (button == 0 && volumeDragScreen == screen) {
+            Layout volumeLayout = layout(screen);
+            if (volumeLayout != null) {
+                updateVolume(volumeLayout, mouseY, true);
+            }
+            volumeDragScreen = null;
+            return true;
+        }
         if (button != 0 || dragScreen != screen) {
             return false;
         }
@@ -246,6 +291,7 @@ public final class InventoryPlayerPanel {
     }
 
     public static void cancelDrag() {
+        volumeDragScreen = null;
         dragScreen = null;
         dragTrackId = "";
         dragDurationMs = 0;
@@ -261,6 +307,41 @@ public final class InventoryPlayerPanel {
         double fraction = Math.clamp((mouseX - layout.barX() - HANDLE_WIDTH / 2.0)
                 / (layout.barWidth() - HANDLE_WIDTH), 0.0, 1.0);
         dragPositionMs = Math.round(fraction * dragDurationMs);
+    }
+
+    private static boolean isOverVolume(Layout layout, double mouseX, double mouseY) {
+        return mouseX >= layout.volumeCenterX() - 5 && mouseX <= layout.volumeCenterX() + 5
+                && mouseY >= layout.volumeTop() - 3 && mouseY <= layout.volumeTop() + VOLUME_TRACK_HEIGHT + 3;
+    }
+
+    private static void updateVolume(Layout layout, double mouseY, boolean finalValue) {
+        double fraction = Math.clamp(1.0 - (mouseY - layout.volumeTop()) / VOLUME_TRACK_HEIGHT, 0.0, 1.0);
+        SpotifyPlayerClient.setVolume((int) Math.round(fraction * 100), finalValue);
+    }
+
+    private static void drawVolume(GuiGraphics graphics, Layout layout, boolean enabled) {
+        int volume = SpotifyPlayerClient.getVolumePercent();
+        boolean available = volume >= 0 && enabled;
+        int shown = Math.max(0, volume);
+        int trackX = layout.volumeCenterX() - VOLUME_TRACK_WIDTH / 2;
+        int top = layout.volumeTop();
+        int bottom = top + VOLUME_TRACK_HEIGHT;
+        graphics.fill(trackX, top, trackX + VOLUME_TRACK_WIDTH, bottom, 0xFF303030);
+        int filled = Math.round(VOLUME_TRACK_HEIGHT * shown / 100.0F);
+        if (filled > 0) {
+            graphics.fill(trackX, bottom - filled, trackX + VOLUME_TRACK_WIDTH, bottom,
+                    available ? 0xFF1DB954 : 0xFF2A6B42);
+        }
+        int handleY = bottom - filled;
+        int handleLeft = layout.volumeCenterX() - 4;
+        graphics.fill(handleLeft, handleY - 1, handleLeft + 8, handleY + 2, available ? 0xFFCCCCCC : 0xFF777777);
+
+        int iconIndex = shown == 0 ? 0 : shown < 50 ? 1 : 2;
+        graphics.setColor(1.0F, 1.0F, 1.0F, available ? 1.0F : 0.4F);
+        graphics.blit(VOLUME_ICONS[iconIndex], layout.volumeCenterX() - VOLUME_ICON_SIZE / 2, layout.volumeIconY(),
+                VOLUME_ICON_SIZE, VOLUME_ICON_SIZE, 0.0F, 0.0F, VOLUME_ICON_TEXTURE_SIZE, VOLUME_ICON_TEXTURE_SIZE,
+                VOLUME_ICON_TEXTURE_SIZE, VOLUME_ICON_TEXTURE_SIZE);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static String formatTime(long milliseconds) {
@@ -314,13 +395,13 @@ public final class InventoryPlayerPanel {
         return mouseX >= x && mouseX < x + BUTTON_SIZE && mouseY >= y && mouseY < y + BUTTON_SIZE;
     }
 
-    private static void drawIcon(GuiGraphics graphics, ResourceLocation texture, int textureSize, int x, int y,
+    private static void drawIcon(GuiGraphics graphics, ResourceLocation texture, int x, int y,
                                  boolean hovered, float alpha) {
         int size = hovered ? BUTTON_SIZE : BUTTON_SIZE - 2;
         int offset = (BUTTON_SIZE - size) / 2;
         graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
-        graphics.blit(texture, x + offset, y + offset, size, size, 0.0F, 0.0F, textureSize, textureSize,
-                textureSize, textureSize);
+        graphics.blit(texture, x + offset, y + offset, size, size, 0.0F, 0.0F, ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE,
+                ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE);
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+/** Guides the user through Spotify account connection, shows account status, and allows disconnection. */
 public class SpotifyLoginScreen extends Screen {
     private static final String DEVELOPER_SITE = "developer.spotify.com";
     private static final String DEVELOPER_URL = "https://developer.spotify.com/";

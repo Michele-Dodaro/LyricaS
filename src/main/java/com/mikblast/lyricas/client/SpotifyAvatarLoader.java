@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 
+/** Downloads Spotify profile images, converts them to circular textures, and releases replaced textures. */
 public class SpotifyAvatarLoader {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final AtomicLong REQUEST_ID = new AtomicLong();

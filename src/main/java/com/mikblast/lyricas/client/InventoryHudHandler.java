@@ -16,6 +16,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
+/** Adds LyricaS settings and the Spotify playback panel to the player inventory screens. */
 @EventBusSubscriber(modid = LyricaS.MODID, value = Dist.CLIENT)
 public class InventoryHudHandler {
 

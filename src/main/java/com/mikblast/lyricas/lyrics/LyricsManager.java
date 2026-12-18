@@ -2,6 +2,7 @@ package com.mikblast.lyricas.lyrics;
 
 import java.util.List;
 
+/** Stores the current track's timed lyrics and selects the line matching playback progress. */
 public class LyricsManager {
 
     private static volatile String currentLine = "";

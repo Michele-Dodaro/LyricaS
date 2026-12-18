@@ -13,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
+/** Adds the Spotify login button and connected-account avatar to the Minecraft title screen. */
 @EventBusSubscriber(modid = LyricaS.MODID, value = Dist.CLIENT)
 public class TitleScreenHandler {
     @SubscribeEvent

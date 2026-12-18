@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 import java.util.Locale;
 
+/** Provides settings for lyric appearance and placement, including a searchable font selector. */
 public class LyricasConfigScreen extends Screen {
     private final Screen parent;
     private EditBox hexInput;

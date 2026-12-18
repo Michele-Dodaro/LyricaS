@@ -14,6 +14,7 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.slf4j.Logger;
 
+/** Registers the LyricaS mod, its client configuration, and client initialization events. */
 @Mod(LyricaS.MODID)
 public class LyricaS {
     public static final String MODID = "lyricas";

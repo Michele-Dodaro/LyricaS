@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+/** Handles Spotify authorization, local OAuth callbacks, token refresh, and account disconnection. */
 public final class SpotifyAuthManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final String REDIRECT_URI = "http://127.0.0.1:8888/callback";

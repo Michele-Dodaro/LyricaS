@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+/** Displays the legacy LyricaS control screen for lyric visibility, position, and playback buttons. */
 public class LyricasScreen extends Screen {
 
     

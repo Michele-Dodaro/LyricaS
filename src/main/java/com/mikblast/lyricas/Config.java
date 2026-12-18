@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 
+/** Defines, loads, and saves the client settings for lyrics display and Spotify connection. */
 @EventBusSubscriber(modid = LyricaS.MODID)
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
